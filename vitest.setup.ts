@@ -1,5 +1,4 @@
-import '@testing-library/jest-dom'
-import { vi } from 'vitest'
+import { vi } from 'vitest';
 
 // Mock Next.js modules
 vi.mock('next/navigation', () => ({
@@ -11,7 +10,7 @@ vi.mock('next/navigation', () => ({
   }),
   usePathname: () => '/',
   useSearchParams: () => new URLSearchParams(),
-}))
+}));
 
 vi.mock('next/headers', () => ({
   cookies: () => ({
@@ -20,7 +19,7 @@ vi.mock('next/headers', () => ({
     delete: vi.fn(),
   }),
   headers: () => new Headers(),
-}))
+}));
 
 // Mock Supabase
 vi.mock('@/lib/supabase/client', () => ({
@@ -49,7 +48,7 @@ vi.mock('@/lib/supabase/client', () => ({
       }),
     },
   }),
-}))
+}));
 
 vi.mock('@/lib/supabase/server', () => ({
   createClient: vi.fn().mockResolvedValue({
@@ -62,7 +61,7 @@ vi.mock('@/lib/supabase/server', () => ({
       single: vi.fn().mockResolvedValue({ data: null, error: null }),
     }),
   }),
-}))
+}));
 
 // Mock Stripe
 vi.mock('@/lib/stripe/config', () => ({
@@ -100,7 +99,7 @@ vi.mock('@/lib/stripe/config', () => ({
       limits: { projects: -1, teamMembers: 10 },
     },
   },
-}))
+}));
 
 // Mock next-themes
 vi.mock('next-themes', () => ({
@@ -110,7 +109,7 @@ vi.mock('next-themes', () => ({
     resolvedTheme: 'light',
   }),
   ThemeProvider: ({ children }: { children: React.ReactNode }) => children,
-}))
+}));
 
 // Mock sonner
 vi.mock('sonner', () => ({
@@ -121,13 +120,13 @@ vi.mock('sonner', () => ({
     warning: vi.fn(),
   },
   Toaster: () => null,
-}))
+}));
 
 // Global test utilities
 global.ResizeObserver = vi.fn().mockImplementation(() => ({
   observe: vi.fn(),
   unobserve: vi.fn(),
   disconnect: vi.fn(),
-}))
+}));
 
-HTMLCanvasElement.prototype.getContext = vi.fn()
+HTMLCanvasElement.prototype.getContext = vi.fn();

@@ -1,25 +1,32 @@
-'use client'
+'use client';
 
-import { useState, useEffect } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
-import Link from 'next/link'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { resetPasswordSchema, type ResetPasswordInput } from '@/lib/validations'
-import { createClient } from '@/lib/supabase/client'
-import { toast } from 'sonner'
-import { Loader2, Lock, Eye, EyeOff, CheckCircle, ArrowLeft } from 'lucide-react'
+import { useState, useEffect, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { resetPasswordSchema, type ResetPasswordInput } from '@/lib/validations';
+import { createClient } from '@/lib/supabase/client';
+import { toast } from 'sonner';
+import { Loader2, Lock, Eye, EyeOff, CheckCircle, ArrowLeft } from 'lucide-react';
 
-export default function ResetPasswordPage() {
-  const router = useRouter()
-  const searchParams = useSearchParams()
-  const [showPassword, setShowPassword] = useState(false)
-  const [loading, setLoading] = useState(false)
-  const [validToken, setValidToken] = useState(true)
+function ResetPasswordForm() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [validToken, setValidToken] = useState(true);
 
   const form = useForm<ResetPasswordInput>({
     resolver: zodResolver(resetPasswordSchema),
@@ -27,39 +34,39 @@ export default function ResetPasswordPage() {
       password: '',
       confirmPassword: '',
     },
-  })
+  });
 
   useEffect(() => {
-    const supabase = createClient()
+    const supabase = createClient();
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (!session) {
-        setValidToken(false)
+        setValidToken(false);
       }
-    })
-  }, [])
+    });
+  }, []);
 
   const onSubmit = async (data: ResetPasswordInput) => {
-    setLoading(true)
+    setLoading(true);
     try {
-      const supabase = createClient()
+      const supabase = createClient();
       const { error } = await supabase.auth.updateUser({
         password: data.password,
-      })
-      if (error) throw error
-      toast.success('Password updated successfully')
-      router.push('/login')
+      });
+      if (error) throw error;
+      toast.success('Password updated successfully');
+      router.push('/login');
     } catch (error) {
-      toast.error('Failed to update password')
+      toast.error('Failed to update password');
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   if (!validToken) {
     return (
       <div className="w-full max-w-md">
         <Card>
-          <CardContent className="pt-6 text-center space-y-4">
+          <CardContent className="space-y-4 pt-6 text-center">
             <h1 className="text-2xl font-bold">Invalid or expired link</h1>
             <p className="text-muted-foreground">
               This password reset link has expired or is invalid. Please request a new one.
@@ -75,15 +82,15 @@ export default function ResetPasswordPage() {
           </CardContent>
         </Card>
       </div>
-    )
+    );
   }
 
   return (
     <div className="w-full max-w-md">
-      <div className="text-center mb-8">
-        <Link href="/" className="inline-flex items-center space-x-2 mb-6">
-          <div className="h-10 w-10 rounded-lg bg-primary flex items-center justify-center">
-            <Lock className="h-6 w-6 text-primary-foreground" />
+      <div className="mb-8 text-center">
+        <Link href="/" className="mb-6 inline-flex items-center space-x-2">
+          <div className="bg-primary flex h-10 w-10 items-center justify-center rounded-lg">
+            <Lock className="text-primary-foreground h-6 w-6" />
           </div>
           <span className="text-2xl font-bold">SaaS Boilerplate</span>
         </Link>
@@ -94,19 +101,21 @@ export default function ResetPasswordPage() {
       <Card>
         <CardHeader>
           <CardTitle>Set new password</CardTitle>
-          <CardDescription>Your new password must be different from previous passwords</CardDescription>
+          <CardDescription>
+            Your new password must be different from previous passwords
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="password">New Password</Label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Lock className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
                 <Input
                   id="password"
                   type={showPassword ? 'text' : 'password'}
                   placeholder="••••••••"
-                  className="pl-10 pr-10"
+                  className="pr-10 pl-10"
                   {...form.register('password')}
                   disabled={loading}
                   minLength={8}
@@ -115,14 +124,14 @@ export default function ResetPasswordPage() {
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="absolute right-2 top-1/2 -translate-y-1/2"
+                  className="absolute top-1/2 right-2 -translate-y-1/2"
                   onClick={() => setShowPassword(!showPassword)}
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </Button>
               </div>
               {form.formState.errors.password && (
-                <p className="text-sm text-destructive">{form.formState.errors.password.message}</p>
+                <p className="text-destructive text-sm">{form.formState.errors.password.message}</p>
               )}
             </div>
 
@@ -136,7 +145,9 @@ export default function ResetPasswordPage() {
                 disabled={loading}
               />
               {form.formState.errors.confirmPassword && (
-                <p className="text-sm text-destructive">{form.formState.errors.confirmPassword.message}</p>
+                <p className="text-destructive text-sm">
+                  {form.formState.errors.confirmPassword.message}
+                </p>
               )}
             </div>
 
@@ -153,13 +164,21 @@ export default function ResetPasswordPage() {
           </form>
         </CardContent>
         <CardFooter className="flex flex-col space-y-4">
-          <p className="text-sm text-muted-foreground text-center">
-            <Link href="/login" className="text-primary hover:underline font-medium">
+          <p className="text-muted-foreground text-center text-sm">
+            <Link href="/login" className="text-primary font-medium hover:underline">
               Back to sign in
             </Link>
           </p>
         </CardFooter>
       </Card>
     </div>
-  )
+  );
+}
+
+export default function ResetPasswordPage() {
+  return (
+    <Suspense fallback={<div className="flex h-64 items-center justify-center">Loading...</div>}>
+      <ResetPasswordForm />
+    </Suspense>
+  );
 }

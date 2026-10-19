@@ -1,8 +1,15 @@
-import { PLANS } from '@/lib/stripe/config'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
-import { Check, Chrome, Database, Shield, Zap, Users, Globe, Terminal, Layers, Crown } from 'lucide-react'
-import { formatCurrency } from '@/lib/utils'
+import { PLANS } from '@/lib/stripe/config';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Check, Gift, Zap, Crown } from 'lucide-react';
+import { formatCurrency } from '@/lib/utils';
 
 const planFeatures = {
   free: [
@@ -33,26 +40,26 @@ const planFeatures = {
     'Custom integrations',
     'Dedicated account manager',
   ],
-}
+};
 
 const planIcons = {
-  free: Chrome,
+  free: Gift,
   pro: Zap,
   enterprise: Crown,
-}
+};
 
 export default function PricingPage() {
   return (
     <div className="flex flex-col">
       {/* Hero */}
       <section className="py-20 lg:py-32">
-        <div className="mx-auto max-w-7xl px-4 lg:px-8 text-center">
+        <div className="mx-auto max-w-7xl px-4 text-center lg:px-8">
           <h1 className="text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl">
             Simple, transparent <span className="text-primary">pricing</span>
           </h1>
-          <p className="mt-6 text-lg text-muted-foreground max-w-2xl mx-auto">
-            Choose the plan that's right for you. All plans include a 14-day free trial.
-            No credit card required.
+          <p className="text-muted-foreground mx-auto mt-6 max-w-2xl text-lg">
+            Choose the plan that's right for you. All plans include a 14-day free trial. No credit
+            card required.
           </p>
         </div>
       </section>
@@ -61,12 +68,12 @@ export default function PricingPage() {
       <section className="py-8">
         <div className="mx-auto max-w-7xl px-4 lg:px-8">
           <div className="flex items-center justify-center gap-4">
-            <span className="text-sm font-medium text-muted-foreground">Monthly</span>
+            <span className="text-muted-foreground text-sm font-medium">Monthly</span>
             <Button variant="outline" size="sm" className="relative h-8 w-16">
-              <span className="absolute left-1 top-1/2 -translate-y-1/2 h-6 w-6 rounded-full bg-primary" />
+              <span className="bg-primary absolute top-1/2 left-1 h-6 w-6 -translate-y-1/2 rounded-full" />
             </Button>
             <span className="text-sm font-medium">Yearly</span>
-            <span className="text-xs text-green-500 font-medium">Save 20%</span>
+            <span className="text-xs font-medium text-green-500">Save 20%</span>
           </div>
         </div>
       </section>
@@ -76,28 +83,28 @@ export default function PricingPage() {
         <div className="mx-auto max-w-7xl px-4 lg:px-8">
           <div className="grid gap-8 lg:grid-cols-3">
             {Object.entries(PLANS).map(([key, plan]) => {
-              const Icon = planIcons[key as keyof typeof planIcons]
-              const features = planFeatures[key as keyof typeof planFeatures]
-              const isPopular = key === 'pro'
+              const Icon = planIcons[key as keyof typeof planIcons];
+              const features = planFeatures[key as keyof typeof planFeatures];
+              const isPopular = key === 'pro';
 
               return (
                 <Card
                   key={key}
                   className={`relative flex flex-col ${
-                    isPopular ? 'border-primary shadow-lg shadow-primary/10' : ''
+                    isPopular ? 'border-primary shadow-primary/10 shadow-lg' : ''
                   }`}
                 >
                   {isPopular && (
                     <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                      <span className="inline-flex items-center rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground">
+                      <span className="bg-primary text-primary-foreground inline-flex items-center rounded-full px-3 py-1 text-xs font-medium">
                         Most Popular
                       </span>
                     </div>
                   )}
 
-                  <CardHeader className="text-center pb-4">
-                    <div className="h-14 w-14 rounded-xl bg-primary/10 flex items-center justify-center mx-auto mb-4">
-                      <Icon className="h-7 w-7 text-primary" />
+                  <CardHeader className="pb-4 text-center">
+                    <div className="bg-primary/10 mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl">
+                      <Icon className="text-primary h-7 w-7" />
                     </div>
                     <CardTitle>{plan.name}</CardTitle>
                     <CardDescription>{plan.description}</CardDescription>
@@ -108,7 +115,7 @@ export default function PricingPage() {
                       <span className="text-muted-foreground">/month</span>
                     </div>
                     {plan.monthlyPriceId && plan.yearlyPriceId && (
-                      <p className="text-sm text-green-500 mt-1">
+                      <p className="mt-1 text-sm text-green-500">
                         ${formatCurrency(key === 'pro' ? 29000 : 99000)}/year (save 20%)
                       </p>
                     )}
@@ -118,7 +125,7 @@ export default function PricingPage() {
                     <ul className="space-y-3" role="list">
                       {features.map((feature, index) => (
                         <li key={index} className="flex items-start gap-3">
-                          <Check className="h-5 w-5 text-green-500 shrink-0 mt-0.5" />
+                          <Check className="mt-0.5 h-5 w-5 shrink-0 text-green-500" />
                           <span className="text-sm">{feature}</span>
                         </li>
                       ))}
@@ -134,28 +141,30 @@ export default function PricingPage() {
                       {key === 'free' ? (
                         <a href="/signup">Get Started Free</a>
                       ) : (
-                        <a href={`/api/checkout?priceId=${key === 'pro' ? plan.monthlyPriceId : plan.yearlyPriceId}`}>
+                        <a
+                          href={`/api/checkout?priceId=${key === 'pro' ? plan.monthlyPriceId : plan.yearlyPriceId}`}
+                        >
                           Start Free Trial
                         </a>
                       )}
                     </Button>
                     {key !== 'free' && (
-                      <p className="text-xs text-center text-muted-foreground">
+                      <p className="text-muted-foreground text-center text-xs">
                         14-day free trial · No credit card required · Cancel anytime
                       </p>
                     )}
                   </CardFooter>
                 </Card>
-              )
+              );
             })}
           </div>
         </div>
       </section>
 
       {/* FAQ Section */}
-      <section className="py-20 lg:py-32 bg-muted/50">
+      <section className="bg-muted/50 py-20 lg:py-32">
         <div className="mx-auto max-w-7xl px-4 lg:px-8">
-          <div className="mx-auto max-w-2xl text-center mb-16">
+          <div className="mx-auto mb-16 max-w-2xl text-center">
             <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
               Frequently asked <span className="text-primary">questions</span>
             </h2>
@@ -176,7 +185,7 @@ export default function PricingPage() {
               },
               {
                 q: 'Can I cancel my subscription?',
-                a: 'Yes, you can cancel anytime from your billing dashboard. You'll maintain access until the end of your billing period.',
+                a: "Yes, you can cancel anytime from your billing dashboard. You'll maintain access until the end of your billing period.",
               },
               {
                 q: 'Do you offer discounts for nonprofits or students?',
@@ -184,12 +193,12 @@ export default function PricingPage() {
               },
               {
                 q: 'What happens when my trial ends?',
-                a: 'You\'ll be prompted to choose a plan. If you don\'t upgrade, your account will be downgraded to the Free plan with limited features.',
+                a: "You'll be prompted to choose a plan. If you don't upgrade, your account will be downgraded to the Free plan with limited features.",
               },
             ].map((faq, index) => (
-              <div key={index} className="border rounded-lg p-6">
+              <div key={index} className="rounded-lg border p-6">
                 <dt className="font-semibold">{faq.q}</dt>
-                <dd className="mt-2 text-muted-foreground">{faq.a}</dd>
+                <dd className="text-muted-foreground mt-2">{faq.a}</dd>
               </div>
             ))}
           </dl>
@@ -198,14 +207,14 @@ export default function PricingPage() {
 
       {/* CTA */}
       <section className="py-20 lg:py-32">
-        <div className="mx-auto max-w-7xl px-4 lg:px-8 text-center">
+        <div className="mx-auto max-w-7xl px-4 text-center lg:px-8">
           <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
             Still have <span className="text-primary">questions?</span>
           </h2>
-          <p className="mt-4 text-lg text-muted-foreground max-w-2xl mx-auto">
+          <p className="text-muted-foreground mx-auto mt-4 max-w-2xl text-lg">
             Contact our sales team for custom pricing, enterprise features, or a personalized demo.
           </p>
-          <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
+          <div className="mt-8 flex flex-col items-center justify-center gap-4 sm:flex-row">
             <Button size="lg" asChild>
               <a href="/contact">Contact Sales</a>
             </Button>
@@ -216,5 +225,5 @@ export default function PricingPage() {
         </div>
       </section>
     </div>
-  )
+  );
 }

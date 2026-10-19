@@ -1,35 +1,35 @@
-'use client'
+'use client';
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Separator } from '@/components/ui/separator'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { useAuth } from '@/hooks/use-auth'
-import { createClient } from '@/lib/supabase/client'
-import { updateProfileSchema, updatePasswordSchema } from '@/lib/validations'
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { toast } from 'sonner'
-import { Loader2, User, Mail, Lock, AlertCircle, CheckCircle } from 'lucide-react'
-import { getInitials } from '@/lib/utils'
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Separator } from '@/components/ui/separator';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { useAuth } from '@/hooks/use-auth';
+import { createClient } from '@/lib/supabase/client';
+import { updateProfileSchema, updatePasswordSchema } from '@/lib/validations';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { toast } from 'sonner';
+import { Loader2, User, Mail, Lock, AlertCircle, CheckCircle } from 'lucide-react';
+import { getInitials } from '@/lib/utils';
 
 export default function AccountPage() {
-  const { user, refreshUser } = useAuth()
-  const router = useRouter()
-  const [avatarLoading, setAvatarLoading] = useState(false)
-  const [passwordLoading, setPasswordLoading] = useState(false)
+  const { user, refreshUser } = useAuth();
+  const router = useRouter();
+  const [avatarLoading, setAvatarLoading] = useState(false);
+  const [passwordLoading, setPasswordLoading] = useState(false);
 
   const profileForm = useForm({
     resolver: zodResolver(updateProfileSchema),
     defaultValues: {
       fullName: user?.user_metadata?.full_name || '',
     },
-  })
+  });
 
   const passwordForm = useForm({
     resolver: zodResolver(updatePasswordSchema),
@@ -38,74 +38,76 @@ export default function AccountPage() {
       newPassword: '',
       confirmPassword: '',
     },
-  })
+  });
 
-  const onProfileSubmit = async (data: { fullName: string }) => {
+  const onProfileSubmit = async (data: { fullName?: string; avatarUrl?: string }) => {
     try {
-      const supabase = createClient()
+      const supabase = createClient();
       const { error } = await supabase.auth.updateUser({
         data: { full_name: data.fullName },
-      })
-      if (error) throw error
-      toast.success('Profile updated successfully')
-      refreshUser()
+      });
+      if (error) throw error;
+      toast.success('Profile updated successfully');
+      refreshUser();
     } catch (error) {
-      toast.error('Failed to update profile')
+      toast.error('Failed to update profile');
     }
-  }
+  };
 
   const onPasswordSubmit = async (data: { currentPassword: string; newPassword: string }) => {
-    setPasswordLoading(true)
+    setPasswordLoading(true);
     try {
-      const supabase = createClient()
+      const supabase = createClient();
       const { error } = await supabase.auth.updateUser({
         password: data.newPassword,
-      })
-      if (error) throw error
-      toast.success('Password updated successfully')
-      passwordForm.reset()
+      });
+      if (error) throw error;
+      toast.success('Password updated successfully');
+      passwordForm.reset();
     } catch (error) {
-      toast.error('Failed to update password')
+      toast.error('Failed to update password');
     } finally {
-      setPasswordLoading(false)
+      setPasswordLoading(false);
     }
-  }
+  };
 
   const handleAvatarUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    if (!file) return
+    const file = event.target.files?.[0];
+    if (!file) return;
 
-    setAvatarLoading(true)
+    setAvatarLoading(true);
     try {
-      const supabase = createClient()
-      const fileExt = file.name.split('.').pop()
-      const fileName = `${user?.id}-${Date.now()}.${fileExt}`
+      const supabase = createClient();
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${user?.id}-${Date.now()}.${fileExt}`;
 
       const { error: uploadError } = await supabase.storage
         .from('avatars')
-        .upload(fileName, file, { upsert: true })
+        .upload(fileName, file, { upsert: true });
 
-      if (uploadError) throw uploadError
+      if (uploadError) throw uploadError;
 
-      const { data: { publicUrl } } = supabase.storage.from('avatars').getPublicUrl(fileName)
+      const {
+        data: { publicUrl },
+      } = supabase.storage.from('avatars').getPublicUrl(fileName);
 
       const { error: updateError } = await supabase.auth.updateUser({
         data: { avatar_url: publicUrl },
-      })
+      });
 
-      if (updateError) throw updateError
+      if (updateError) throw updateError;
 
-      toast.success('Avatar updated successfully')
-      refreshUser()
+      toast.success('Avatar updated successfully');
+      refreshUser();
     } catch (error) {
-      toast.error('Failed to upload avatar')
+      toast.error('Failed to upload avatar');
     } finally {
-      setAvatarLoading(false)
+      setAvatarLoading(false);
     }
-  }
+  };
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="max-w-4xl space-y-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Account Settings</h1>
         <p className="text-muted-foreground">Manage your account settings and preferences</p>
@@ -113,8 +115,12 @@ export default function AccountPage() {
 
       <Tabs defaultValue="profile" className="space-y-6">
         <TabsList className="w-full">
-          <TabsTrigger value="profile" className="flex-1">Profile</TabsTrigger>
-          <TabsTrigger value="security" className="flex-1">Security</TabsTrigger>
+          <TabsTrigger value="profile" className="flex-1">
+            Profile
+          </TabsTrigger>
+          <TabsTrigger value="security" className="flex-1">
+            Security
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="profile">
@@ -155,9 +161,7 @@ export default function AccountPage() {
                         onChange={handleAvatarUpload}
                       />
                     </label>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      JPG, PNG or GIF. Max 2MB.
-                    </p>
+                    <p className="text-muted-foreground mt-1 text-sm">JPG, PNG or GIF. Max 2MB.</p>
                   </div>
                 </div>
 
@@ -175,12 +179,7 @@ export default function AccountPage() {
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="email">Email</Label>
-                      <Input
-                        id="email"
-                        value={user?.email || ''}
-                        disabled
-                        className="bg-muted"
-                      />
+                      <Input id="email" value={user?.email || ''} disabled className="bg-muted" />
                     </div>
                   </div>
                   <Button type="submit" disabled={profileForm.formState.isSubmitting}>
@@ -236,7 +235,10 @@ export default function AccountPage() {
                       placeholder="Confirm new password"
                     />
                   </div>
-                  <Button type="submit" disabled={passwordLoading || passwordForm.formState.isSubmitting}>
+                  <Button
+                    type="submit"
+                    disabled={passwordLoading || passwordForm.formState.isSubmitting}
+                  >
                     {passwordLoading || passwordForm.formState.isSubmitting ? (
                       <>
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -257,15 +259,13 @@ export default function AccountPage() {
                 <AlertCircle className="h-5 w-5" />
                 Danger Zone
               </CardTitle>
-              <CardDescription>
-                Irreversible and destructive actions
-              </CardDescription>
+              <CardDescription>Irreversible and destructive actions</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="flex items-center justify-between">
                 <div>
                   <p className="font-medium">Delete Account</p>
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-muted-foreground text-sm">
                     Permanently delete your account and all data
                   </p>
                 </div>
@@ -276,5 +276,5 @@ export default function AccountPage() {
         </TabsContent>
       </Tabs>
     </div>
-  )
+  );
 }

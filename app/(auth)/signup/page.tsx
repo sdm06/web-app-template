@@ -1,24 +1,32 @@
-'use client'
+'use client';
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
-import Link from 'next/link'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
-import { Separator } from '@/components/ui/separator'
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { signupSchema, type SignupInput } from '@/lib/validations'
-import { createClient } from '@/lib/supabase/client'
-import { toast } from 'sonner'
-import { Loader2, Mail, Lock, User, Eye, EyeOff, Github, Chrome } from 'lucide-react'
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Separator } from '@/components/ui/separator';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { signupSchema, type SignupInput } from '@/lib/validations';
+import { createClient } from '@/lib/supabase/client';
+import { toast } from 'sonner';
+import { Loader2, Mail, Lock, User, Eye, EyeOff } from 'lucide-react';
+import { GithubIcon, GoogleIcon, LogoIcon } from '@/components/icons';
 
 export default function SignupPage() {
-  const router = useRouter()
-  const [showPassword, setShowPassword] = useState(false)
-  const [loading, setLoading] = useState(false)
+  const router = useRouter();
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const form = useForm<SignupInput>({
     resolver: zodResolver(signupSchema),
@@ -28,12 +36,12 @@ export default function SignupPage() {
       confirmPassword: '',
       fullName: '',
     },
-  })
+  });
 
   const onSubmit = async (data: SignupInput) => {
-    setLoading(true)
+    setLoading(true);
     try {
-      const supabase = createClient()
+      const supabase = createClient();
       const { error } = await supabase.auth.signUp({
         email: data.email,
         password: data.password,
@@ -43,34 +51,34 @@ export default function SignupPage() {
           },
           emailRedirectTo: `${window.location.origin}/auth/callback`,
         },
-      })
-      if (error) throw error
-      toast.success('Check your email to confirm your account')
-      router.push('/login')
+      });
+      if (error) throw error;
+      toast.success('Check your email to confirm your account');
+      router.push('/login');
     } catch (error) {
-      toast.error('Failed to create account')
+      toast.error('Failed to create account');
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   const handleOAuthSignup = async (provider: 'github' | 'google') => {
-    const supabase = createClient()
+    const supabase = createClient();
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
       options: {
         redirectTo: `${window.location.origin}/auth/callback`,
       },
-    })
-    if (error) toast.error(`Failed to sign up with ${provider}`)
-  }
+    });
+    if (error) toast.error(`Failed to sign up with ${provider}`);
+  };
 
   return (
     <div className="w-full max-w-md">
-      <div className="text-center mb-8">
-        <Link href="/" className="inline-flex items-center space-x-2 mb-6">
-          <div className="h-10 w-10 rounded-lg bg-primary flex items-center justify-center">
-            <Chrome className="h-6 w-6 text-primary-foreground" />
+      <div className="mb-8 text-center">
+        <Link href="/" className="mb-6 inline-flex items-center space-x-2">
+          <div className="bg-primary flex h-10 w-10 items-center justify-center rounded-lg">
+            <LogoIcon className="text-primary-foreground h-6 w-6" />
           </div>
           <span className="text-2xl font-bold">SaaS Boilerplate</span>
         </Link>
@@ -91,7 +99,7 @@ export default function SignupPage() {
               disabled={loading}
               className="w-full"
             >
-              <Github className="mr-2 h-4 w-4" />
+              <GithubIcon className="mr-2 h-4 w-4" />
               GitHub
             </Button>
             <Button
@@ -100,7 +108,7 @@ export default function SignupPage() {
               disabled={loading}
               className="w-full"
             >
-              <Chrome className="mr-2 h-4 w-4" />
+              <GoogleIcon className="mr-2 h-4 w-4" />
               Google
             </Button>
           </div>
@@ -110,7 +118,9 @@ export default function SignupPage() {
               <Separator />
             </div>
             <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-background px-2 text-muted-foreground">Or continue with email</span>
+              <span className="bg-background text-muted-foreground px-2">
+                Or continue with email
+              </span>
             </div>
           </div>
 
@@ -118,7 +128,7 @@ export default function SignupPage() {
             <div className="space-y-2">
               <Label htmlFor="fullName">Full Name (optional)</Label>
               <div className="relative">
-                <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <User className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
                 <Input
                   id="fullName"
                   placeholder="John Doe"
@@ -132,7 +142,7 @@ export default function SignupPage() {
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
               <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Mail className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
                 <Input
                   id="email"
                   type="email"
@@ -143,19 +153,19 @@ export default function SignupPage() {
                 />
               </div>
               {form.formState.errors.email && (
-                <p className="text-sm text-destructive">{form.formState.errors.email.message}</p>
+                <p className="text-destructive text-sm">{form.formState.errors.email.message}</p>
               )}
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Lock className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
                 <Input
                   id="password"
                   type={showPassword ? 'text' : 'password'}
                   placeholder="••••••••"
-                  className="pl-10 pr-10"
+                  className="pr-10 pl-10"
                   {...form.register('password')}
                   disabled={loading}
                 />
@@ -163,14 +173,14 @@ export default function SignupPage() {
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="absolute right-2 top-1/2 -translate-y-1/2"
+                  className="absolute top-1/2 right-2 -translate-y-1/2"
                   onClick={() => setShowPassword(!showPassword)}
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </Button>
               </div>
               {form.formState.errors.password && (
-                <p className="text-sm text-destructive">{form.formState.errors.password.message}</p>
+                <p className="text-destructive text-sm">{form.formState.errors.password.message}</p>
               )}
             </div>
 
@@ -184,11 +194,13 @@ export default function SignupPage() {
                 disabled={loading}
               />
               {form.formState.errors.confirmPassword && (
-                <p className="text-sm text-destructive">{form.formState.errors.confirmPassword.message}</p>
+                <p className="text-destructive text-sm">
+                  {form.formState.errors.confirmPassword.message}
+                </p>
               )}
             </div>
 
-            <p className="text-xs text-muted-foreground text-center">
+            <p className="text-muted-foreground text-center text-xs">
               By creating an account, you agree to our{' '}
               <Link href="/terms" className="text-primary hover:underline">
                 Terms of Service
@@ -212,14 +224,14 @@ export default function SignupPage() {
           </form>
         </CardContent>
         <CardFooter className="flex flex-col space-y-4">
-          <p className="text-sm text-muted-foreground text-center">
+          <p className="text-muted-foreground text-center text-sm">
             Already have an account?{' '}
-            <Link href="/login" className="text-primary hover:underline font-medium">
+            <Link href="/login" className="text-primary font-medium hover:underline">
               Sign in
             </Link>
           </p>
         </CardFooter>
       </Card>
     </div>
-  )
+  );
 }
