@@ -64,8 +64,8 @@ vi.mock('@/lib/supabase/server', () => ({
 }));
 
 // Mock Stripe
-vi.mock('@/lib/stripe/config', () => ({
-  stripe: {
+vi.mock('@/lib/stripe/stripe', () => {
+  const stripe = {
     customers: {
       create: vi.fn().mockResolvedValue({ id: 'cus_test' }),
     },
@@ -88,18 +88,13 @@ vi.mock('@/lib/stripe/config', () => ({
     webhooks: {
       constructEvent: vi.fn(),
     },
-  },
-  PLANS: {
-    free: { name: 'Free', priceId: null, features: [], limits: { projects: 5, teamMembers: 1 } },
-    pro: {
-      name: 'Pro',
-      monthlyPriceId: 'price_pro_monthly',
-      yearlyPriceId: 'price_pro_yearly',
-      features: [],
-      limits: { projects: -1, teamMembers: 10 },
-    },
-  },
-}));
+  };
+
+  return {
+    getStripe: () => stripe,
+    isStripeConfigured: () => true,
+  };
+});
 
 // Mock next-themes
 vi.mock('next-themes', () => ({

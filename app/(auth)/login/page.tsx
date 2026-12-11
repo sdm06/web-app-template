@@ -1,11 +1,14 @@
 'use client';
 
-import { useState, Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Eye, EyeOff, Loader2, Lock, Mail } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { toast } from 'sonner';
+import { GithubIcon, GoogleIcon, LogoIcon } from '@/components/icons';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
   Card,
   CardContent,
@@ -14,20 +17,18 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { loginSchema, type LoginInput } from '@/lib/validations';
+import { isDemoMode } from '@/lib/demo';
 import { createClient } from '@/lib/supabase/client';
-import { toast } from 'sonner';
-import { Loader2, Mail, Lock, Eye, EyeOff } from 'lucide-react';
-import { GithubIcon, GoogleIcon, LogoIcon } from '@/components/icons';
-import { cn } from '@/lib/utils';
+import { safeRedirectPath } from '@/lib/utils';
+import { type LoginInput, loginSchema } from '@/lib/validations';
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTo = searchParams.get('redirectedFrom') || '/dashboard';
+  const redirectTo = safeRedirectPath(searchParams.get('redirectedFrom'));
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -42,6 +43,13 @@ function LoginForm() {
   const onSubmit = async (data: LoginInput) => {
     setLoading(true);
     try {
+      if (isDemoMode) {
+        toast.success('Signed in to the demo.');
+        router.push(redirectTo);
+        router.refresh();
+        return;
+      }
+
       const supabase = createClient();
       const { error } = await supabase.auth.signInWithPassword({
         email: data.email,
@@ -51,7 +59,7 @@ function LoginForm() {
       toast.success('Welcome back!');
       router.push(redirectTo);
       router.refresh();
-    } catch (error) {
+    } catch {
       toast.error('Invalid email or password');
     } finally {
       setLoading(false);
@@ -59,11 +67,16 @@ function LoginForm() {
   };
 
   const handleOAuthLogin = async (provider: 'github' | 'google') => {
+    if (isDemoMode) {
+      toast.info('OAuth is disabled in demo mode.');
+      return;
+    }
+
     const supabase = createClient();
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
       options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
+        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(redirectTo)}`,
       },
     });
     if (error) toast.error(`Failed to sign in with ${provider}`);

@@ -1,39 +1,31 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import type { PlanKey } from '@/lib/stripe/config';
-
-interface SubscriptionData {
-  plan: PlanKey;
-  status: string;
-  currentPeriodEnd: string | null;
-  cancelAtPeriodEnd: boolean;
-}
+import { useCallback, useEffect, useState } from 'react';
+import { PLANS, type PlanKey } from '@/lib/plans';
+import type { SubscriptionSummary } from '@/types/subscription';
 
 export function useSubscription() {
-  const [subscription, setSubscription] = useState<SubscriptionData | null>(null);
+  const [subscription, setSubscription] = useState<SubscriptionSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
-  const fetchSubscription = async () => {
+  const fetchSubscription = useCallback(async () => {
+    setLoading(true);
     try {
       const response = await fetch('/api/subscription');
       if (!response.ok) throw new Error('Failed to fetch subscription');
-      const data = await response.json();
-      setSubscription(data);
-    } catch (err) {
-      setError(err as Error);
+      setSubscription((await response.json()) as SubscriptionSummary);
+      setError(null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause : new Error('Unknown error'));
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    // Initial data fetch: state is only updated asynchronously once the
-    // request resolves, so this does not cause cascading synchronous renders.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchSubscription();
-  }, []);
+    void fetchSubscription();
+  }, [fetchSubscription]);
 
   return { subscription, loading, error, refetch: fetchSubscription };
 }
@@ -41,10 +33,8 @@ export function useSubscription() {
 export function usePlanFeatures(plan: PlanKey | null) {
   if (!plan) return { features: [], limits: { projects: 0, teamMembers: 0 } };
 
-  // This would be imported from your config
-  // For now, returning a basic structure
   return {
-    features: [],
-    limits: { projects: 0, teamMembers: 0 },
+    features: PLANS[plan].features,
+    limits: PLANS[plan].limits,
   };
 }

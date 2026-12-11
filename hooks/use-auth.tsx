@@ -1,61 +1,72 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+import { demoUser, isDemoMode } from '@/lib/demo';
 import { createClient } from '@/lib/supabase/client';
-import type { User } from '@supabase/supabase-js';
-
-const DEV_BYPASS_AUTH = process.env.NODE_ENV === 'development';
+import { type AppUser, mapSupabaseUser } from '@/types/user';
 
 interface AuthContextType {
-  user: User | null;
+  user: AppUser | null;
   loading: boolean;
   refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const demoAppUser: AppUser = {
+  id: demoUser.id,
+  email: demoUser.email,
+  fullName: demoUser.fullName,
+  avatarUrl: demoUser.avatarUrl,
+  role: demoUser.role,
+};
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState<AppUser | null>(isDemoMode ? demoAppUser : null);
+  const [loading, setLoading] = useState(!isDemoMode);
+  const [supabase] = useState(() => (isDemoMode ? null : createClient()));
 
-  const supabase = createClient();
-
-  const refreshUser = async () => {
-    if (DEV_BYPASS_AUTH) {
-      setUser(null);
+  const refreshUser = useCallback(async () => {
+    if (!supabase) {
+      setUser(demoAppUser);
       setLoading(false);
       return;
     }
+
     const {
-      data: { user },
+      data: { user: supabaseUser },
     } = await supabase.auth.getUser();
-    setUser(user);
+
+    setUser(supabaseUser ? mapSupabaseUser(supabaseUser) : null);
     setLoading(false);
-  };
+  }, [supabase]);
 
   useEffect(() => {
-    if (DEV_BYPASS_AUTH) {
-      // Dev-only auth bypass: settle the loading state without a network round trip.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setLoading(false);
-      return;
-    }
+    if (!supabase) return;
 
-    refreshUser();
+    void refreshUser();
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
+      setUser(session?.user ? mapSupabaseUser(session.user) : null);
       setLoading(false);
     });
 
     return () => subscription.unsubscribe();
-  }, [supabase]);
+  }, [supabase, refreshUser]);
 
-  return (
-    <AuthContext.Provider value={{ user, loading, refreshUser }}>{children}</AuthContext.Provider>
-  );
+  const value = useMemo(() => ({ user, loading, refreshUser }), [user, loading, refreshUser]);
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

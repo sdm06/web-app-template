@@ -1,11 +1,14 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Eye, EyeOff, Loader2, Lock, Mail, User } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { toast } from 'sonner';
+import { GithubIcon, GoogleIcon, LogoIcon } from '@/components/icons';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
   Card,
   CardContent,
@@ -14,14 +17,12 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { signupSchema, type SignupInput } from '@/lib/validations';
+import { isDemoMode } from '@/lib/demo';
 import { createClient } from '@/lib/supabase/client';
-import { toast } from 'sonner';
-import { Loader2, Mail, Lock, User, Eye, EyeOff } from 'lucide-react';
-import { GithubIcon, GoogleIcon, LogoIcon } from '@/components/icons';
+import { type SignupInput, signupSchema } from '@/lib/validations';
 
 export default function SignupPage() {
   const router = useRouter();
@@ -41,21 +42,36 @@ export default function SignupPage() {
   const onSubmit = async (data: SignupInput) => {
     setLoading(true);
     try {
+      if (isDemoMode) {
+        toast.success('Account created in demo mode.');
+        router.push('/dashboard');
+        router.refresh();
+        return;
+      }
+
       const supabase = createClient();
-      const { error } = await supabase.auth.signUp({
+      const { data: result, error } = await supabase.auth.signUp({
         email: data.email,
         password: data.password,
         options: {
           data: {
             full_name: data.fullName,
           },
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=%2Fdashboard`,
         },
       });
       if (error) throw error;
+
+      if (result.session) {
+        toast.success('Account created.');
+        router.push('/dashboard');
+        router.refresh();
+        return;
+      }
+
       toast.success('Check your email to confirm your account');
       router.push('/login');
-    } catch (error) {
+    } catch {
       toast.error('Failed to create account');
     } finally {
       setLoading(false);
@@ -63,11 +79,16 @@ export default function SignupPage() {
   };
 
   const handleOAuthSignup = async (provider: 'github' | 'google') => {
+    if (isDemoMode) {
+      toast.info('OAuth is disabled in demo mode.');
+      return;
+    }
+
     const supabase = createClient();
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
       options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
+        redirectTo: `${window.location.origin}/auth/callback?next=%2Fdashboard`,
       },
     });
     if (error) toast.error(`Failed to sign up with ${provider}`);

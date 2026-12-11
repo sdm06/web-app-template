@@ -1,11 +1,13 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Eye, EyeOff, Loader2, Lock } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
   Card,
   CardContent,
@@ -14,16 +16,14 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { resetPasswordSchema, type ResetPasswordInput } from '@/lib/validations';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { isDemoMode } from '@/lib/demo';
 import { createClient } from '@/lib/supabase/client';
-import { toast } from 'sonner';
-import { Loader2, Lock, Eye, EyeOff, CheckCircle, ArrowLeft } from 'lucide-react';
+import { type ResetPasswordInput, resetPasswordSchema } from '@/lib/validations';
 
 function ResetPasswordForm() {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [validToken, setValidToken] = useState(true);
@@ -37,6 +37,8 @@ function ResetPasswordForm() {
   });
 
   useEffect(() => {
+    if (isDemoMode) return;
+
     const supabase = createClient();
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (!session) {
@@ -48,6 +50,11 @@ function ResetPasswordForm() {
   const onSubmit = async (data: ResetPasswordInput) => {
     setLoading(true);
     try {
+      if (isDemoMode) {
+        toast.info('Password changes are disabled in demo mode.');
+        return;
+      }
+
       const supabase = createClient();
       const { error } = await supabase.auth.updateUser({
         password: data.password,
@@ -55,7 +62,7 @@ function ResetPasswordForm() {
       if (error) throw error;
       toast.success('Password updated successfully');
       router.push('/login');
-    } catch (error) {
+    } catch {
       toast.error('Failed to update password');
     } finally {
       setLoading(false);

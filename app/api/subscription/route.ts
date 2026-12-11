@@ -1,14 +1,21 @@
 import { NextResponse } from 'next/server';
+import { demoSubscription, isDemoMode } from '@/lib/demo';
+import { getSubscriptionStatus } from '@/lib/stripe/actions';
+import { createClient } from '@/lib/supabase/server';
 
 export async function GET() {
-  if (process.env.NODE_ENV === 'development') {
-    return NextResponse.json({
-      plan: 'pro',
-      status: 'active',
-      currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-      cancelAtPeriodEnd: false,
-    });
+  if (isDemoMode) {
+    return NextResponse.json(demoSubscription);
   }
 
-  return NextResponse.json({ error: 'Not configured' }, { status: 500 });
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  return NextResponse.json(await getSubscriptionStatus());
 }

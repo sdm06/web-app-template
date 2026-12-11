@@ -1,19 +1,25 @@
-'use client'
+'use client';
 
-import { useState, useEffect } from 'react'
+import { useCallback, useSyncExternalStore } from 'react';
 
+/**
+ * Subscribe to a media query. Useful when a component needs a JS breakpoint
+ * instead of a CSS-only responsive class.
+ */
 export function useMobile(breakpoint = 768) {
-  const [isMobile, setIsMobile] = useState(false)
+  const query = `(max-width: ${breakpoint - 1}px)`;
 
-  useEffect(() => {
-    const checkMobile = () => {
-      setIsMobile(window.innerWidth < breakpoint)
-    }
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => {
+      const mediaQuery = window.matchMedia(query);
+      mediaQuery.addEventListener('change', onStoreChange);
+      return () => mediaQuery.removeEventListener('change', onStoreChange);
+    },
+    [query],
+  );
 
-    checkMobile()
-    window.addEventListener('resize', checkMobile)
-    return () => window.removeEventListener('resize', checkMobile)
-  }, [breakpoint])
+  const getSnapshot = useCallback(() => window.matchMedia(query).matches, [query]);
+  const getServerSnapshot = useCallback(() => false, []);
 
-  return isMobile
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }

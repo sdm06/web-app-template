@@ -1,50 +1,62 @@
 import { createServerClient } from '@supabase/ssr';
-import { NextResponse, type NextRequest } from 'next/server';
+import { type NextRequest, NextResponse } from 'next/server';
+import { isDemoMode } from '@/lib/demo';
+import type { Database } from '@/types/database';
 
 const PROTECTED_PATHS = ['/dashboard', '/account', '/admin', '/billing'];
-const AUTH_ONLY_PATHS = ['/login', '/signup', '/auth', '/forgot-password', '/reset-password'];
+const AUTH_ONLY_PATHS = ['/login', '/signup', '/forgot-password', '/reset-password'];
 
-// Development bypass: set to true to view pages without auth
-const DEV_BYPASS_AUTH = process.env.NODE_ENV === 'development';
-
+/**
+ * Refresh the Supabase session on every request and gate protected routes.
+ *
+ * Demo mode skips Supabase entirely so a fresh clone works with no backend.
+ */
 export async function updateSession(request: NextRequest) {
+  if (isDemoMode) {
+    return NextResponse.next({ request });
+  }
+
   let supabaseResponse = NextResponse.next({ request });
 
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-          supabaseResponse = NextResponse.next({ request });
-          cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options)
-          );
-        },
-      },
-    }
-  );
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
-  // IMPORTANT: Refresh session - don't remove!
+  if (!url || !key) {
+    throw new Error(
+      'Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, or enable NEXT_PUBLIC_DEMO_MODE.',
+    );
+  }
+
+  const supabase = createServerClient<Database>(url, key, {
+    cookies: {
+      getAll() {
+        return request.cookies.getAll();
+      },
+      setAll(cookiesToSet) {
+        for (const { name, value } of cookiesToSet) {
+          request.cookies.set(name, value);
+        }
+        supabaseResponse = NextResponse.next({ request });
+        for (const { name, value, options } of cookiesToSet) {
+          supabaseResponse.cookies.set(name, value, options);
+        }
+      },
+    },
+  });
+
+  // IMPORTANT: refresh the session. Removing this causes random logouts.
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
-  const isProtected = PROTECTED_PATHS.some((p) => path.startsWith(p));
-  const isAuthOnly = AUTH_ONLY_PATHS.some((p) => path.startsWith(p));
-
-  if (DEV_BYPASS_AUTH) {
-    return supabaseResponse;
-  }
+  const isProtected = PROTECTED_PATHS.some((protectedPath) => path.startsWith(protectedPath));
+  const isAuthOnly = AUTH_ONLY_PATHS.some((authPath) => path.startsWith(authPath));
 
   if (isProtected && !user) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = '/login';
+    redirectUrl.search = '';
     redirectUrl.searchParams.set('redirectedFrom', path);
     return NextResponse.redirect(redirectUrl);
   }

@@ -1,12 +1,9 @@
-import type { ReactNode } from 'react'
-import { Providers } from '@/app/providers'
+import type { ReactNode } from 'react';
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <Providers>
-      <div className="min-h-screen bg-background">
-        <main className="flex min-h-screen items-center justify-center px-4 py-12">{children}</main>
-      </div>
-    </Providers>
-  )
+    <div className="bg-background min-h-screen">
+      <main className="flex min-h-screen items-center justify-center px-4 py-12">{children}</main>
+    </div>
+  );
 }

@@ -1,51 +1,44 @@
-import type { Metadata, Viewport } from 'next'
-import { Inter } from 'next/font/google'
-import './globals.css'
-import { Providers } from './providers'
+import type { Metadata, Viewport } from 'next';
+import { Inter } from 'next/font/google';
+import { siteConfig } from '@/lib/site';
+import './globals.css';
+import { Providers } from './providers';
 
 const inter = Inter({
   subsets: ['latin'],
   display: 'swap',
   variable: '--font-sans',
-})
+});
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteConfig.url),
   title: {
-    default: 'SaaS Boilerplate - Build your SaaS faster',
-    template: '%s | SaaS Boilerplate',
+    default: `${siteConfig.name} - Build your SaaS faster`,
+    template: `%s | ${siteConfig.name}`,
   },
-  description: 'Production-ready SaaS boilerplate with Next.js 15, Supabase, Stripe, and shadcn/ui',
+  description: siteConfig.description,
   keywords: ['SaaS', 'Next.js', 'Supabase', 'Stripe', 'boilerplate', 'starter'],
-  authors: [{ name: 'SaaS Boilerplate' }],
-  creator: 'SaaS Boilerplate',
-  publisher: 'SaaS Boilerplate',
+  authors: [{ name: siteConfig.name }],
+  creator: siteConfig.name,
+  publisher: siteConfig.name,
   robots: 'index, follow',
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    url: 'https://saas-boilerplate.com',
-    siteName: 'SaaS Boilerplate',
-    title: 'SaaS Boilerplate - Build your SaaS faster',
-    description: 'Production-ready SaaS boilerplate with Next.js 15, Supabase, Stripe, and shadcn/ui',
-    images: [
-      {
-        url: '/og-image.png',
-        width: 1200,
-        height: 630,
-        alt: 'SaaS Boilerplate',
-      },
-    ],
+    url: siteConfig.url,
+    siteName: siteConfig.name,
+    title: `${siteConfig.name} - Build your SaaS faster`,
+    description: siteConfig.description,
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'SaaS Boilerplate - Build your SaaS faster',
-    description: 'Production-ready SaaS boilerplate with Next.js 15, Supabase, Stripe, and shadcn/ui',
-    images: ['/og-image.png'],
+    title: `${siteConfig.name} - Build your SaaS faster`,
+    description: siteConfig.description,
   },
   verification: {
     google: process.env.GOOGLE_SITE_VERIFICATION,
   },
-}
+};
 
 export const viewport: Viewport = {
   themeColor: [
@@ -55,22 +48,14 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
-}
+};
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-      </head>
       <body className={`${inter.variable} font-sans antialiased`}>
         <Providers>{children}</Providers>
       </body>
     </html>
-  )
+  );
 }

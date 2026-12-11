@@ -1,297 +1,235 @@
-# AGENTS.md - AI Agent Instructions for SaaS Boilerplate
+# AGENTS.md
 
-This document provides instructions for AI agents working with this codebase. Follow these guidelines strictly.
+Instructions for AI coding agents working in this repository. Follow them strictly; they describe how the template is wired and where new code belongs.
 
-## Project Overview
+## Project overview
 
-Production-ready SaaS boilerplate built with:
-- **Next.js 15** (App Router, React 19, Turbopack)
-- **Supabase** (PostgreSQL, Auth, Realtime, Storage)
-- **Stripe** (Subscriptions, Checkout, Billing Portal, Webhooks)
-- **shadcn/ui** + **Tailwind CSS** (Components, Styling)
-- **TypeScript** (Strict mode)
+Production-ready SaaS boilerplate:
 
-## Critical Architecture Patterns
+- **Next.js 16** — App Router, React 19, Turbopack, request `proxy`
+- **Supabase** — PostgreSQL, Auth, Storage, Row Level Security
+- **Stripe** — Checkout, Billing Portal, subscriptions, webhooks
+- **Tailwind CSS v4 + shadcn/ui** — accessible, owned UI components
+- **TypeScript 7** — strict mode
+- **Biome 2** — the only linter and formatter (no ESLint, no Prettier)
+- **Vitest 5 + Playwright** — unit and end-to-end tests
 
-### Three Supabase Client Pattern (MANDATORY)
+Node.js 24 is the supported runtime (`.nvmrc`).
 
-**NEVER deviate from this pattern.** Using the wrong client breaks auth, RLS, or webhooks.
-
-```typescript
-// lib/supabase/client.ts - Browser ONLY (Client Components)
-import { createBrowserClient } from '@supabase/ssr'
-export function createClient() {
-  return createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
-  )
-}
-
-// lib/supabase/server.ts - Server Components, Actions, Route Handlers
-import { createServerClient } from '@supabase/ssr'
-import { cookies } from 'next/headers'
-export async function createClient() {
-  const cookieStore = await cookies()
-  return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
-    {
-      cookies: {
-        getAll() { return cookieStore.getAll() },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => 
-            cookieStore.set(name, value, options)
-          )
-        },
-      },
-    }
-  )
-}
-
-// lib/supabase/service.ts - Webhooks ONLY (bypasses RLS)
-import { createClient } from '@supabase/supabase-js'
-export function createServiceClient() {
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { autoRefreshToken: false, persistSession: false } }
-  )
-}
-```
-
-### Middleware Session Refresh (MANDATORY)
-
-The middleware **MUST** call `supabase.auth.getUser()` on every request to refresh expired tokens. Removing this causes random logouts.
-
-```typescript
-// middleware.ts
-const { data: { user } } = await supabase.auth.getUser() // DON'T REMOVE
-```
-
-### Auth Protection Rules
-
-- **Server Components**: Use `supabase.auth.getUser()` (not `getSession()`)
-- **Client Components**: Use `useAuth()` hook
-- **Middleware**: Protects routes, redirects unauthenticated users
-- **API Routes**: Use server client, verify user exists
-
-## Stripe Integration Rules
-
-### Webhook Handler (CRITICAL)
-
-1. **Always verify signature** - Never process without verification
-2. **Use service client** - Bypasses RLS for database writes
-3. **Handle idempotency** - Stripe delivers events at least once
-4. **Return 200 quickly** - Process async, respond immediately
-
-```typescript
-// app/api/stripe/webhook/route.ts
-const event = stripe.webhooks.constructEvent(body, signature, webhookSecret)
-// Handle events with service client
-const supabase = createServiceClient()
-```
-
-### Checkout & Portal
-
-- Use Server Actions for creating sessions
-- Always include `supabase_user_id` in metadata
-- Redirect to success/cancel URLs with session ID
-
-## Database & RLS
-
-### Row Level Security (RLS)
-
-- **All tables must have RLS enabled**
-- **Policies must be explicit** - No wildcard policies
-- **Service role bypasses RLS** - Only for webhooks
-- **Test policies** with different user roles
-
-### Migrations
-
-- Use Supabase CLI: `supabase db push` / `supabase db reset`
-- Generate types: `npm run db:types`
-- Never edit `types/database.ts` manually
-
-## Component Guidelines
-
-### shadcn/ui Components
-
-- Components live in `components/ui/`
-- **Own the code** - Modify directly, don't wrap
-- Use `cn()` utility for class merging
-- Follow existing patterns for new components
-
-### Server vs Client Components
-
-- **Default to Server Components** (RSC)
-- Add `'use client'` only when needed:
-  - Browser APIs (localStorage, window)
-  - Interactivity (onClick, onChange)
-  - Hooks (useState, useEffect)
-  - Event listeners
-
-### Forms
-
-- Use **React Hook Form** + **Zod** for validation
-- Schemas in `lib/validations.ts`
-- Server Actions for mutations
-
-## Environment Variables
-
-### Required (Production)
+## Commands
 
 ```bash
-# Supabase
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
-SUPABASE_SERVICE_ROLE_KEY=
-
-# Stripe
-NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=
-STRIPE_SECRET_KEY=
-STRIPE_WEBHOOK_SECRET=
-STRIPE_PRICE_PRO_MONTHLY=
-STRIPE_PRICE_PRO_YEARLY=
-
-# App
-NEXT_PUBLIC_SITE_URL=
+npm run dev            # development server
+npm run build          # production build
+npm run start          # serve the production build
+npm run lint           # biome check (lint + format)
+npm run lint:fix       # biome check --write
+npm run typecheck      # tsc --noEmit
+npm test               # vitest run
+npm run test:e2e       # playwright test
+npm run secrets:check  # credential scanner
+npm run db:push        # supabase db push
+npm run db:reset       # supabase db reset
+npm run db:types       # regenerate types/database.ts
 ```
 
-### Local Development
-
-Copy `.env.example` to `.env.local` and fill in values.
-
-## Testing Strategy
-
-### Unit Tests (Vitest)
-
-- Test utilities, validators, helpers
-- Mock Supabase/Stripe clients
-- Run: `npm run test`
-
-### E2E Tests (Playwright)
-
-- Critical user flows: auth, checkout, dashboard
-- Run: `npm run test:e2e`
-- Test against preview deployments
-
-## CI/CD Pipeline
-
-GitHub Actions workflow (`.github/workflows/ci.yml`):
-
-1. **Lint & Typecheck** - ESLint, TypeScript, Prettier
-2. **Unit Tests** - Vitest with coverage
-3. **E2E Tests** - Playwright against built app
-4. **Security Audit** - npm audit, audit-ci, Trivy
-5. **Build** - Next.js production build
-6. **Deploy Preview** - Vercel preview for PRs
-7. **Deploy Production** - Vercel production on main merge
-
-## Security Checklist
-
-- [ ] All API routes verify authentication
-- [ ] Webhook signatures verified
-- [ ] RLS policies on all tables
-- [ ] Service role key only in webhooks
-- [ ] No secrets in client code
-- [ ] CSP headers configured
-- [ ] Rate limiting on auth endpoints
-- [ ] Dependency scanning in CI
-
-## Common Tasks
-
-### Add New Feature
-
-1. Create database migration (if needed)
-2. Generate types: `npm run db:types`
-3. Add Server Components for data fetching
-4. Add Client Components for interactivity
-5. Add Server Actions for mutations
-6. Add tests
-7. Update documentation
-
-### Add New shadcn/ui Component
+Before finishing any task, run at minimum:
 
 ```bash
-npx shadcn@latest add <component-name>
-# Edit components/ui/<component-name>.tsx as needed
+npm run lint && npm run typecheck && npm test && npm run build
 ```
 
-### Update Stripe Prices
+Run `npm run secrets:check` whenever you touch environment handling, configuration, or docs.
 
-1. Create prices in Stripe Dashboard
-2. Update environment variables
-3. Deploy - webhook syncs automatically
+## Demo mode
 
-## Troubleshooting
+`lib/demo.ts` exports `isDemoMode`:
 
-### Random Logouts
-
-- Check middleware calls `supabase.auth.getUser()`
-- Verify cookie settings in Supabase dashboard
-- Ensure `NEXT_PUBLIC_SITE_URL` matches deployment URL
-
-### Webhook Failures
-
-- Check `STRIPE_WEBHOOK_SECRET` matches Stripe dashboard
-- Verify webhook URL is accessible (use ngrok for local)
-- Check service role key has correct permissions
-
-### Build Failures
-
-- Run `npm run typecheck` locally
-- Check for missing environment variables
-- Verify Supabase types are up to date
-
-## File Structure Reference
-
-```
-├── app/
-│   ├── (auth)/           # Auth pages (login, signup, etc.)
-│   ├── (dashboard)/      # Protected dashboard pages
-│   ├── (marketing)/      # Public marketing pages
-│   ├── api/              # API routes
-│   ├── globals.css       # Global styles
-│   ├── layout.tsx        # Root layout
-│   └── providers.tsx     # Context providers
-├── components/
-│   ├── ui/               # shadcn/ui primitives
-│   ├── dashboard/        # Dashboard-specific components
-│   ├── marketing/        # Marketing components
-│   └── auth/             # Auth components
-├── lib/
-│   ├── supabase/         # Supabase clients (3 patterns)
-│   ├── stripe/           # Stripe config & actions
-│   ├── utils.ts          # Utility functions
-│   └── validations.ts    # Zod schemas
-├── hooks/                # Custom React hooks
-├── types/                # TypeScript types
-├── middleware.ts         # Auth middleware
-└── .github/workflows/    # CI/CD
+```ts
+export const isDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE !== 'false';
 ```
 
-## Do NOT
+Demo mode is on by default so a fresh clone and CI work without Supabase or Stripe. When it is on:
 
-- ❌ Use `@supabase/auth-helpers-nextjs` (deprecated, breaks app)
-- ❌ Use individual cookie methods (`get`, `set`, `remove`)
-- ❌ Use `getSession()` in server code
-- ❌ Put service role key in client components
-- ❌ Skip webhook signature verification
-- ❌ Disable RLS on tables
-- ❌ Commit secrets to repository
-- ❌ Modify generated `types/database.ts` manually
-- ❌ Skip middleware session refresh
-- ❌ Use `any` type - use proper types from `types/database.ts`
+- `lib/auth/server.ts` returns a typed `demoUser`.
+- `lib/stripe/actions.ts` returns a typed `demoSubscription` and simulates checkout/portal.
+- The proxy skips Supabase entirely.
+- Auth pages show demo toasts instead of calling Supabase.
+- `app/api/subscription/route.ts` returns the demo subscription.
+
+Never add a code path that requires credentials to render a page in demo mode. When adding a feature, decide what it renders in demo mode and keep that data typed.
+
+## Data files (required pattern)
+
+Page content and mock data must live in a data file, not inline in JSX:
+
+```text
+app/(marketing)/pricing/page.tsx    → app/(marketing)/pricing/pricing.ts
+app/(marketing)/docs/page.tsx       → app/(marketing)/docs/docs.ts
+app/(marketing)/about/page.tsx      → app/(marketing)/about/about.ts
+app/(dashboard)/dashboard/page.tsx  → app/(dashboard)/dashboard/dashboard.ts
+```
+
+Each data file:
+
+1. Declares and exports an interface (or type).
+2. Exports a constant typed with that interface.
+3. Contains only serializable data and icons that can be passed as props.
+
+The page imports the data and passes slices to presentational components as props. Components should not import page data directly.
+
+Backend data follows the same rule: define a typed shape (for example `types/subscription.ts`) and return it from a server helper. Do not leak raw Supabase or Stripe objects into components.
+
+## Supabase clients
+
+Use the correct client; mixing them breaks auth, RLS, or webhooks.
+
+```ts
+// lib/supabase/client.ts — browser only, Client Components
+import { createBrowserClient } from '@supabase/ssr';
+
+// lib/supabase/server.ts — Server Components, Server Actions, Route Handlers
+import { createServerClient } from '@supabase/ssr';
+
+// lib/supabase/service.ts — trusted server code only, bypasses RLS
+import { createClient } from '@supabase/supabase-js';
+```
+
+- The three modules validate their environment variables and throw a descriptive error when unset.
+- Never import `lib/supabase/service.ts` into client code.
+- Use `supabase.auth.getUser()` in server code. Do not use `getSession()` to trust a user.
+- The service client is for webhooks, account deletion, and other trusted jobs only.
+
+### Sessions and the proxy
+
+Next.js 16 renamed `middleware` to `proxy`. The root `proxy.ts` exports `proxy` and delegates to `lib/supabase/middleware.ts`.
+
+`lib/supabase/middleware.ts` calls `supabase.auth.getUser()` on every non-demo request and redirects unauthenticated users from `/dashboard`, `/account`, `/admin`, and `/billing`. Keep that call; removing it causes random logouts.
+
+## Auth rules
+
+- Server Components: `getCurrentUser()` from `lib/auth/server.ts`.
+- Client Components: `useAuth()` from `hooks/use-auth.tsx`.
+- Server Actions: verify the user before mutating.
+- Protected redirects use `safeRedirectPath()` so only internal paths are accepted.
+- Auth callbacks live in `app/auth/callback/route.ts`.
+
+## Stripe rules
+
+- `lib/plans.ts` is client-safe plan and price display data. It must not import Stripe.
+- `lib/stripe/stripe.ts` is server-only and imports `server-only`.
+- `lib/stripe/prices.ts` maps plan + interval to environment price IDs.
+- `lib/stripe/actions.ts` holds Server Actions. Checkout and portal are submitted with `<form action={...}>`.
+- Always include `supabase_user_id` in Stripe metadata.
+- Webhooks must verify the signature, use the service client, and return quickly.
+
+Webhook invariants:
+
+```ts
+const event = getStripe().webhooks.constructEvent(body, signature, webhookSecret);
+const supabase = createServiceClient();
+```
+
+Handle at least `customer.subscription.created|updated|deleted`, `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`, and product/price events. In the 2026 Stripe API, the subscription period end is on `subscription.items.data[0].current_period_end`, and invoice subscription data is under `invoice.parent.subscription_details.subscription`.
+
+## Database and RLS
+
+- Migrations live in `supabase/migrations/`.
+- Every table must have RLS enabled and explicit policies. No wildcard policies.
+- The service role bypasses RLS; use it only in trusted server code.
+- Never edit `types/database.ts` by hand. Regenerate with `npm run db:types`.
+- The new-user trigger in the initial migration creates a profile row.
+- The `avatars` storage bucket is public for reads; uploads, updates, and deletes are restricted to the owner's folder.
+
+## Components
+
+- Default to Server Components. Add `'use client'` only for hooks, events, browser APIs, or state.
+- shadcn/ui primitives live in `components/ui/`; own and edit them directly.
+- Use `cn()` from `lib/utils.ts` for class merging.
+- Marketing sections go in `components/marketing/`, dashboard pieces in `components/dashboard/`, shared form controls in `components/forms/`.
+- Keep components presentational when possible and accept typed props.
+
+## Styling
+
+- Tailwind CSS v4 with CSS variables in `app/globals.css`.
+- Use the semantic tokens (`bg-background`, `text-muted-foreground`, `border`, `primary`) rather than raw colors, except for status colors.
+- Dark mode uses the `class` strategy through `next-themes`.
+- Follow the existing spacing, typography, and rounded-corner conventions.
+
+## Forms and validation
+
+- Use React Hook Form with Zod for client forms.
+- Zod schemas live in `lib/validations.ts`.
+- Server Actions re-parse input with the same schema before writing.
+- Show actionable error messages near the field or as an inline status.
+
+## Testing
+
+- Unit tests: `*.test.ts` / `*.test.tsx`, run with `npm test`.
+- E2E tests: `e2e/*.spec.ts`, run against a production build.
+- E2E runs in demo mode and must not require secrets.
+- Add or update tests for any changed behavior.
+- Prefer role/label selectors in Playwright; raw `text=` selectors often match multiple nodes.
+
+## CI and deployment
+
+`.github/workflows/ci.yml` runs on push and pull request to the default branch (`main`, and `master` for this clone):
+
+1. Biome lint/format check
+2. Typecheck
+3. Secret scan
+4. Dependency audit
+5. Unit tests
+6. Build + Chromium E2E
+
+CI is validation-only and uses no repository secrets. Deployment is handled by the Vercel Git integration, not by CI. Do not add deployment jobs or require deployment secrets in CI.
+
+## Git workflow
+
+- Do non-trivial work on a topic branch: `git switch -c feat/short-description`. Do not commit directly to a shared default branch.
+- Keep commits small and focused. One logical change per commit; do not mix refactors, formatting churn, and behavior changes when they can be separated.
+- Follow [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): subject`.
+  - Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `chore`, `revert`, `ci`, `build`.
+  - Use an imperative, lower-case subject with no trailing period, ideally 72 characters or fewer.
+  - Explain **why** in the body, wrapped at 72 characters. Reference issues in the footer (`Refs #123`) and use `BREAKING CHANGE:` for incompatible changes.
+- Stage deliberately with `git add -p` (or explicit paths), then review `git diff --cached` before committing.
+- Run `npm run lint && npm run typecheck && npm test && npm run build` before committing. The pre-commit hook also runs the secret scan and Biome, and the commit-msg hook runs Commitlint.
+- Sync before pushing with `git pull --rebase origin <branch>`. Resolve conflicts locally and re-run verification afterward.
+- Never rewrite published history or force-push shared branches. Fix a bad published commit with `git revert`.
+- Do not commit generated or local artifacts: `.next/`, `coverage/`, `playwright-report/`, `test-results/`, `*.tsbuildinfo`, `.env*` (except `.env.example`).
+- Never commit credentials. If a secret is committed, remove it, rotate it, and treat the history as compromised.
+- Push only after verification passes. Open a pull request with a summary, screenshots for UI changes, and a test plan; keep PRs reviewable in size.
+- Tag releases with semantic versions (`v1.2.3`) once the default branch is green.
+
+## Secrets
+
+- Never commit real credentials.
+- `.env.example` contains placeholders only.
+- `.env`, `.env.local`, and `.env.*.local` are ignored.
+- Client-visible variables must start with `NEXT_PUBLIC_` and must never hold secrets.
+- `scripts/check-secrets.mjs` runs in the pre-commit hook and CI. If it flags something, remove the credential and rotate it.
+
+## Do not
+
+- Do not use `@supabase/auth-helpers-nextjs`.
+- Do not use individual cookie methods (`get`, `set`, `remove`); use `getAll` / `setAll`.
+- Do not call `getSession()` in server code to authenticate a user.
+- Do not put the service role key or Stripe secret in client components.
+- Do not skip webhook signature verification.
+- Do not disable RLS.
+- Do not commit `.env` files or secrets.
+- Do not edit generated database types.
+- Do not add ESLint, Prettier, or audit-ci; Biome is the single tool.
+- Do not add `middleware.ts`; use `proxy.ts`.
+- Do not use `any`; define types in `types/`.
 
 ## Do
 
-- ✅ Use three-client Supabase pattern
-- ✅ Verify webhook signatures
-- ✅ Use Server Components by default
-- ✅ Use Zod for validation
-- ✅ Write tests for new features
-- ✅ Run lint/typecheck before commit
-- ✅ Update documentation with changes
-- ✅ Use semantic commit messages
-- ✅ Keep dependencies updated
-- ✅ Monitor CI/CD pipeline
+- Use the three-client Supabase pattern.
+- Keep page data in typed data files and pass it as props.
+- Prefer Server Components and Server Actions.
+- Validate input with Zod on the client and server.
+- Add tests for new behavior.
+- Run lint, typecheck, tests, and build before finishing.
+- Update README, AGENTS.md, and CLAUDE.md when architecture or commands change.
+- Use semantic commit messages (Commitlint is configured).

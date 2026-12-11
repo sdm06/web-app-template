@@ -1,46 +1,57 @@
-'use client'
+'use client';
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
-import Link from 'next/link'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { forgotPasswordSchema, type ForgotPasswordInput } from '@/lib/validations'
-import { createClient } from '@/lib/supabase/client'
-import { toast } from 'sonner'
-import { Loader2, Mail, ArrowLeft, CheckCircle } from 'lucide-react'
+import { zodResolver } from '@hookform/resolvers/zod';
+import { ArrowLeft, CheckCircle, Loader2, Mail } from 'lucide-react';
+import Link from 'next/link';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { isDemoMode } from '@/lib/demo';
+import { createClient } from '@/lib/supabase/client';
+import { type ForgotPasswordInput, forgotPasswordSchema } from '@/lib/validations';
 
 export default function ForgotPasswordPage() {
-  const router = useRouter()
-  const [submitted, setSubmitted] = useState(false)
-  const [loading, setLoading] = useState(false)
+  const [submitted, setSubmitted] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const form = useForm<ForgotPasswordInput>({
     resolver: zodResolver(forgotPasswordSchema),
     defaultValues: {
       email: '',
     },
-  })
+  });
 
   const onSubmit = async (data: ForgotPasswordInput) => {
-    setLoading(true)
+    setLoading(true);
     try {
-      const supabase = createClient()
+      if (isDemoMode) {
+        setSubmitted(true);
+        return;
+      }
+
+      const supabase = createClient();
       const { error } = await supabase.auth.resetPasswordForEmail(data.email, {
-        redirectTo: `${window.location.origin}/reset-password`,
-      })
-      if (error) throw error
-      setSubmitted(true)
-    } catch (error) {
-      toast.error('Failed to send reset email')
+        redirectTo: `${window.location.origin}/auth/callback?next=%2Freset-password`,
+      });
+      if (error) throw error;
+      setSubmitted(true);
+    } catch {
+      toast.error('Failed to send reset email');
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   if (submitted) {
     return (
@@ -70,7 +81,7 @@ export default function ForgotPasswordPage() {
           </CardContent>
         </Card>
       </div>
-    )
+    );
   }
 
   return (
@@ -83,7 +94,9 @@ export default function ForgotPasswordPage() {
           <span className="text-2xl font-bold">SaaS Boilerplate</span>
         </Link>
         <h1 className="text-3xl font-bold tracking-tight">Forgot password?</h1>
-        <p className="text-muted-foreground mt-2">Enter your email and we'll send you a reset link</p>
+        <p className="text-muted-foreground mt-2">
+          Enter your email and we'll send you a reset link
+        </p>
       </div>
 
       <Card>
@@ -133,5 +146,5 @@ export default function ForgotPasswordPage() {
         </CardFooter>
       </Card>
     </div>
-  )
+  );
 }
