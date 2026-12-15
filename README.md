@@ -9,10 +9,11 @@ A fresh clone runs in **demo mode** with typed mock data, so you can explore eve
 - **Authentication** — Supabase Auth with email/password, OAuth (GitHub, Google), password reset, and cookie-based session refresh.
 - **Payments** — Stripe Checkout, Billing Portal, monthly/yearly plans, trials, and idempotent webhooks.
 - **Database** — PostgreSQL migrations with Row Level Security, generated TypeScript types, and three purpose-built Supabase clients.
+- **State** — Redux Toolkit store with typed hooks and separate auth and subscription slices.
 - **UI** — Accessible shadcn/ui primitives, responsive marketing pages, dashboard shell, dark mode.
 - **Typed content** — Every page reads from a local data file with an exported interface, so copy and pricing live in one place.
-- **Quality** — Strict TypeScript, Zod validation, Biome for linting and formatting, Vitest, and Playwright.
-- **Secure CI** — Validation-only GitHub Actions workflow with secret scanning and dependency auditing. No deployment secrets required.
+- **Quality** — Strict TypeScript, Zod validation, Biome for linting and formatting, Vitest + React Testing Library, and Playwright.
+- **Secure CI** — Validation-only GitHub Actions workflow with secret scanning, dependency auditing, unit tests with coverage, and E2E tests. No deployment secrets required.
 - **Agent ready** — `AGENTS.md` and `CLAUDE.md` explain the architecture and conventions to coding agents.
 
 ## Tech stack
@@ -22,10 +23,11 @@ A fresh clone runs in **demo mode** with typed mock data, so you can explore eve
 | Framework   | Next.js 16 (App Router, Turbopack, Proxy)   |
 | Language    | TypeScript 7 (strict)                       |
 | UI          | React 19, Tailwind CSS v4, shadcn/ui        |
+| State       | Redux Toolkit + React Redux                 |
 | Auth & data | Supabase (`@supabase/ssr`, PostgreSQL, RLS) |
 | Payments    | Stripe 23 (Checkout, Billing Portal)        |
 | Forms       | React Hook Form + Zod                       |
-| Tooling     | Biome 2, Vitest 5, Playwright               |
+| Tooling     | Biome 2, Vitest 5 + RTL, Playwright         |
 | Runtime     | Node.js 24                                  |
 
 ## Quick start
@@ -88,13 +90,20 @@ Create `.env.local` from `.env.example`. Never commit real credentials.
 │   ├── api/subscription/       # current subscription JSON
 │   ├── auth/callback/          # Supabase OAuth / email callback
 │   ├── layout.tsx              # root layout, metadata, fonts
-│   └── providers.tsx           # theme, auth, and toast providers
+│   └── providers.tsx           # theme, Redux, auth lifecycle, and toast providers
 ├── components/
 │   ├── ui/                     # shadcn/ui primitives (owned code)
 │   ├── marketing/              # marketing sections and header/footer
 │   ├── dashboard/              # dashboard shell and account forms
 │   └── forms/                  # shared form controls
-├── hooks/                      # useAuth, useSubscription, useMobile
+├── hooks/                      # useAuth, useSubscription, useMobile (thin Redux wrappers)
+├── store/
+│   ├── index.ts                # makeStore, RootState, AppDispatch
+│   ├── hooks.ts                # typed useAppDispatch / useAppSelector
+│   ├── selectors.ts            # auth and subscription selectors
+│   ├── provider.tsx            # client-side Redux Provider
+│   └── slices/                 # auth and subscription slices + tests
+├── test/                       # shared RTL render helper
 ├── lib/
 │   ├── supabase/               # browser, server, and service clients
 │   ├── stripe/                 # server SDK, price mapping, server actions
@@ -152,6 +161,18 @@ Never import the service client into a client component. Environment variables a
 
 Checkout and portal actions are submitted with `<form action={...}>`, so no secret ever reaches the browser.
 
+### State management
+
+[Redux Toolkit](https://redux-toolkit.js.org/) owns client state:
+
+- `store/index.ts` exports `makeStore()`, `RootState`, and `AppDispatch`. `StoreProvider` creates one store per browser session, which keeps SSR requests isolated.
+- `store/slices/auth-slice.ts` stores the current `AppUser` and exposes the `refreshUser` async thunk.
+- `store/slices/subscription-slice.ts` stores `SubscriptionSummary` and exposes the `fetchSubscription` async thunk.
+- `store/hooks.ts` exports typed `useAppDispatch` and `useAppSelector`; `store/selectors.ts` keeps selector logic in one place.
+- `hooks/use-auth.tsx` wires `AuthProvider` to Supabase `onAuthStateChange` and exposes `useAuth`. `hooks/use-subscription.ts` exposes `useSubscription`. Both are thin wrappers, so components never read store internals directly.
+
+Add a new slice for new global state rather than a React Context. Keep server-only data in Server Components; put only serializable browser state in the store.
+
 ## Database setup
 
 ```bash
@@ -190,13 +211,13 @@ Set `NEXT_PUBLIC_DEMO_MODE=false` after the keys are in place.
 npm run lint          # Biome lint + format check
 npm run lint:fix      # Apply safe fixes
 npm run typecheck     # tsc --noEmit
-npm test              # Vitest
+npm test              # Vitest unit and React Testing Library component tests
 npm run test:coverage # Vitest with coverage
 npm run test:e2e      # Playwright (all configured browsers)
 npm run secrets:check # Scan tracked and untracked files for credentials
 ```
 
-The Playwright suite runs against a production build in demo mode, so it needs no backend credentials. Install browsers once with `npx playwright install`.
+Unit and component tests live next to the code as `*.test.ts` / `*.test.tsx`. Use the `renderWithStore` helper in `test/test-utils.tsx` to render components with a fresh Redux store. The Playwright suite runs against a production build in demo mode, so it needs no backend credentials. Install browsers once with `npx playwright install`.
 
 ## CI
 
@@ -206,7 +227,7 @@ The Playwright suite runs against a production build in demo mode, so it needs n
 2. TypeScript typecheck
 3. Secret scan
 4. Dependency audit
-5. Unit tests
+5. Unit and React Testing Library component tests with coverage
 6. Production build + Playwright E2E (Chromium)
 
 CI is validation-only and requires no secrets. Deploy with the **Vercel Git integration** by importing the repository and adding environment variables in Vercel. Supabase migrations can be applied with the Supabase CLI or a CI step of your own.
@@ -222,22 +243,23 @@ CI is validation-only and requires no secrets. Deploy with the **Vercel Git inte
 
 ## Scripts
 
-| Script                   | Purpose                        |
-| ------------------------ | ------------------------------ |
-| `npm run dev`            | Start the development server   |
-| `npm run build`          | Production build               |
-| `npm run start`          | Serve the production build     |
-| `npm run lint`           | Biome check                    |
-| `npm run lint:fix`       | Biome check with safe fixes    |
-| `npm run format`         | Biome format with writes       |
-| `npm run typecheck`      | TypeScript typecheck           |
-| `npm test`               | Unit tests                     |
-| `npm run test:e2e`       | Playwright tests               |
-| `npm run secrets:check`  | Secret scanner                 |
-| `npm run db:push`        | Apply Supabase migrations      |
-| `npm run db:reset`       | Reset the local database       |
-| `npm run db:types`       | Regenerate `types/database.ts` |
-| `npm run security:audit` | `npm audit --audit-level=high` |
+| Script                   | Purpose                         |
+| ------------------------ | ------------------------------- |
+| `npm run dev`            | Start the development server    |
+| `npm run build`          | Production build                |
+| `npm run start`          | Serve the production build      |
+| `npm run lint`           | Biome check                     |
+| `npm run lint:fix`       | Biome check with safe fixes     |
+| `npm run format`         | Biome format with writes        |
+| `npm run typecheck`      | TypeScript typecheck            |
+| `npm test`               | Vitest unit and component tests |
+| `npm run test:coverage`  | Vitest with coverage            |
+| `npm run test:e2e`       | Playwright tests                |
+| `npm run secrets:check`  | Secret scanner                  |
+| `npm run db:push`        | Apply Supabase migrations       |
+| `npm run db:reset`       | Reset the local database        |
+| `npm run db:types`       | Regenerate `types/database.ts`  |
+| `npm run security:audit` | `npm audit --audit-level=high`  |
 
 ## License
 

@@ -1,78 +1,43 @@
 'use client';
 
-import {
-  createContext,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
-import { demoUser, isDemoMode } from '@/lib/demo';
+import { type ReactNode, useCallback, useEffect } from 'react';
+import { isDemoMode } from '@/lib/demo';
 import { createClient } from '@/lib/supabase/client';
-import { type AppUser, mapSupabaseUser } from '@/types/user';
-
-interface AuthContextType {
-  user: AppUser | null;
-  loading: boolean;
-  refreshUser: () => Promise<void>;
-}
-
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
-
-const demoAppUser: AppUser = {
-  id: demoUser.id,
-  email: demoUser.email,
-  fullName: demoUser.fullName,
-  avatarUrl: demoUser.avatarUrl,
-  role: demoUser.role,
-};
+import { useAppDispatch, useAppSelector } from '@/store/hooks';
+import { selectAuthError, selectAuthLoading, selectAuthUser } from '@/store/selectors';
+import { refreshUser as refreshUserThunk, setUser } from '@/store/slices/auth-slice';
+import { mapSupabaseUser } from '@/types/user';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AppUser | null>(isDemoMode ? demoAppUser : null);
-  const [loading, setLoading] = useState(!isDemoMode);
-  const [supabase] = useState(() => (isDemoMode ? null : createClient()));
-
-  const refreshUser = useCallback(async () => {
-    if (!supabase) {
-      setUser(demoAppUser);
-      setLoading(false);
-      return;
-    }
-
-    const {
-      data: { user: supabaseUser },
-    } = await supabase.auth.getUser();
-
-    setUser(supabaseUser ? mapSupabaseUser(supabaseUser) : null);
-    setLoading(false);
-  }, [supabase]);
+  const dispatch = useAppDispatch();
 
   useEffect(() => {
-    if (!supabase) return;
+    if (isDemoMode) return;
 
-    void refreshUser();
+    void dispatch(refreshUserThunk());
 
+    const supabase = createClient();
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ? mapSupabaseUser(session.user) : null);
-      setLoading(false);
+      dispatch(setUser(session?.user ? mapSupabaseUser(session.user) : null));
     });
 
     return () => subscription.unsubscribe();
-  }, [supabase, refreshUser]);
+  }, [dispatch]);
 
-  const value = useMemo(() => ({ user, loading, refreshUser }), [user, loading, refreshUser]);
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return <>{children}</>;
 }
 
 export function useAuth() {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
+  const dispatch = useAppDispatch();
+  const user = useAppSelector(selectAuthUser);
+  const loading = useAppSelector(selectAuthLoading);
+  const error = useAppSelector(selectAuthError);
+
+  const refreshUser = useCallback(async () => {
+    await dispatch(refreshUserThunk());
+  }, [dispatch]);
+
+  return { user, loading, error, refreshUser };
 }

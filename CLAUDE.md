@@ -4,7 +4,7 @@ This repository's full agent instructions live in [AGENTS.md](AGENTS.md). Read t
 
 ## Stack
 
-Next.js 16 (App Router, `proxy.ts`), React 19, TypeScript 7 strict, Supabase, Stripe 23, Tailwind CSS v4, shadcn/ui, Biome 2, Vitest 5, Playwright. Node.js 24.
+Next.js 16 (App Router, `proxy.ts`), React 19, TypeScript 7 strict, Supabase, Stripe 23, Redux Toolkit, Tailwind CSS v4, shadcn/ui, Biome 2, Vitest 5 + RTL, Playwright. Node.js 24.
 
 ## Commands
 
@@ -25,6 +25,7 @@ npm run secrets:check
 - **Data files.** Page copy and mock data live in a sibling file with an exported interface and constant, passed to components as props. Examples: `app/(marketing)/pricing/pricing.ts`, `app/(dashboard)/dashboard/dashboard.ts`.
 - **Supabase clients.** Browser: `lib/supabase/client.ts`. Server: `lib/supabase/server.ts`. Service role: `lib/supabase/service.ts` (trusted server only, bypasses RLS). Never mix them.
 - **Session refresh.** `proxy.ts` → `lib/supabase/middleware.ts` must call `supabase.auth.getUser()`.
+- **State.** Client state lives in Redux Toolkit slices under `store/`. Use `useAuth()` / `useSubscription()` or typed store hooks; do not add new React Context state layers. Tests use `renderWithStore` from `test/test-utils.tsx`.
 - **Stripe.** Plan display data in `lib/plans.ts` (client-safe). Server SDK in `lib/stripe/stripe.ts` (server-only). Checkout/portal are Server Actions submitted via forms. Verify webhook signatures with the service client.
 - **RLS.** Every table has explicit policies. Migrations live in `supabase/migrations/`. Never edit `types/database.ts`.
 - **Biome only.** No ESLint, no Prettier, no audit-ci.
