@@ -9,6 +9,7 @@ Production-ready SaaS boilerplate:
 - **Next.js 16** — App Router, React 19, Turbopack, request `proxy`
 - **Supabase** — PostgreSQL, Auth, Storage, Row Level Security
 - **Stripe** — Checkout, Billing Portal, subscriptions, webhooks
+- **Redux Toolkit** — client state for auth and subscriptions, with typed hooks
 - **Tailwind CSS v4 + shadcn/ui** — accessible, owned UI components
 - **TypeScript 7** — strict mode
 - **Biome 2** — the only linter and formatter (no ESLint, no Prettier)
@@ -109,10 +110,21 @@ Next.js 16 renamed `middleware` to `proxy`. The root `proxy.ts` exports `proxy` 
 ## Auth rules
 
 - Server Components: `getCurrentUser()` from `lib/auth/server.ts`.
-- Client Components: `useAuth()` from `hooks/use-auth.tsx`.
+- Client Components: `useAuth()` from `hooks/use-auth.tsx`, which reads the Redux auth slice.
 - Server Actions: verify the user before mutating.
 - Protected redirects use `safeRedirectPath()` so only internal paths are accepted.
 - Auth callbacks live in `app/auth/callback/route.ts`.
+
+## State (Redux Toolkit)
+
+Client state lives in `store/`, not in React Context.
+
+- `store/index.ts` exports `makeStore()`, `RootState`, and `AppDispatch`. `StoreProvider` in `store/provider.tsx` creates one store per browser session.
+- `store/slices/auth-slice.ts` owns the `AppUser` plus the `refreshUser` thunk. `store/slices/subscription-slice.ts` owns `SubscriptionSummary` plus the `fetchSubscription` thunk.
+- Components use `useAppDispatch` / `useAppSelector` from `store/hooks.ts`; selectors live in `store/selectors.ts`.
+- `hooks/use-auth.tsx` and `hooks/use-subscription.ts` are the public wrappers. `AuthProvider` subscribes to Supabase `onAuthStateChange`; keep components on the hooks instead of reading store internals.
+- Add new global state as a slice. Keep state serializable: store plain data and errors as strings, not `Error` objects.
+- Wrap test renders with `renderWithStore` from `test/test-utils.tsx` so Redux-connected components get a fresh store.
 
 ## Stripe rules
 
@@ -165,7 +177,7 @@ Handle at least `customer.subscription.created|updated|deleted`, `checkout.sessi
 
 ## Testing
 
-- Unit tests: `*.test.ts` / `*.test.tsx`, run with `npm test`.
+- Unit and component tests: `*.test.ts` / `*.test.tsx`, run with `npm test`. Component tests use React Testing Library and the `renderWithStore` helper.
 - E2E tests: `e2e/*.spec.ts`, run against a production build.
 - E2E runs in demo mode and must not require secrets.
 - Add or update tests for any changed behavior.
@@ -179,7 +191,7 @@ Handle at least `customer.subscription.created|updated|deleted`, `checkout.sessi
 2. Typecheck
 3. Secret scan
 4. Dependency audit
-5. Unit tests
+5. Vitest unit and component tests with coverage
 6. Build + Chromium E2E
 
 CI is validation-only and uses no repository secrets. Deployment is handled by the Vercel Git integration, not by CI. Do not add deployment jobs or require deployment secrets in CI.

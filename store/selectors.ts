@@ -1,0 +1,9 @@
+import type { RootState } from './index';
+
+export const selectAuthUser = (state: RootState) => state.auth.user;
+export const selectAuthLoading = (state: RootState) => state.auth.loading;
+export const selectAuthError = (state: RootState) => state.auth.error;
+
+export const selectSubscription = (state: RootState) => state.subscription.subscription;
+export const selectSubscriptionLoading = (state: RootState) => state.subscription.loading;
+export const selectSubscriptionError = (state: RootState) => state.subscription.error;

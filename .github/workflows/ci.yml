@@ -47,7 +47,7 @@ jobs:
         run: npm run security:audit
 
   unit:
-    name: Unit tests
+    name: Unit and component tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -62,8 +62,16 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run unit tests
-        run: npm test
+      - name: Run Vitest with coverage
+        run: npm run test:coverage
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-report
+          path: coverage/
+          retention-days: 7
 
   e2e:
     name: Build and E2E

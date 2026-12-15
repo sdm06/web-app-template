@@ -1,33 +1,31 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { PLANS, type PlanKey } from '@/lib/plans';
-import type { SubscriptionSummary } from '@/types/subscription';
+import { useAppDispatch, useAppSelector } from '@/store/hooks';
+import {
+  selectSubscription,
+  selectSubscriptionError,
+  selectSubscriptionLoading,
+} from '@/store/selectors';
+import { fetchSubscription } from '@/store/slices/subscription-slice';
 
 export function useSubscription() {
-  const [subscription, setSubscription] = useState<SubscriptionSummary | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<Error | null>(null);
+  const dispatch = useAppDispatch();
+  const subscription = useAppSelector(selectSubscription);
+  const loading = useAppSelector(selectSubscriptionLoading);
+  const errorMessage = useAppSelector(selectSubscriptionError);
+  const error = useMemo(() => (errorMessage ? new Error(errorMessage) : null), [errorMessage]);
 
-  const fetchSubscription = useCallback(async () => {
-    setLoading(true);
-    try {
-      const response = await fetch('/api/subscription');
-      if (!response.ok) throw new Error('Failed to fetch subscription');
-      setSubscription((await response.json()) as SubscriptionSummary);
-      setError(null);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause : new Error('Unknown error'));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const refetch = useCallback(async () => {
+    await dispatch(fetchSubscription());
+  }, [dispatch]);
 
   useEffect(() => {
-    void fetchSubscription();
-  }, [fetchSubscription]);
+    void dispatch(fetchSubscription());
+  }, [dispatch]);
 
-  return { subscription, loading, error, refetch: fetchSubscription };
+  return { subscription, loading, error, refetch };
 }
 
 export function usePlanFeatures(plan: PlanKey | null) {

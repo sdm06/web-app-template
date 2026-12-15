@@ -4,11 +4,14 @@ import { ThemeProvider } from 'next-themes';
 import type { ReactNode } from 'react';
 import { Toaster } from 'sonner';
 import { AuthProvider } from '@/hooks/use-auth';
+import { StoreProvider } from '@/store/provider';
 
 export function Providers({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-      <AuthProvider>{children}</AuthProvider>
+      <StoreProvider>
+        <AuthProvider>{children}</AuthProvider>
+      </StoreProvider>
       <Toaster
         position="top-right"
         toastOptions={{
